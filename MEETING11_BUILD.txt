@@ -1,0 +1,6 @@
+MEETING11 firmware-meeting11.bin sha256=7259d13433b9be4b6133b1086a0650835bb38da30b7c7c9a18a3f9431f64f143 size=3241888
+net.md5=70d9e061549cd7a6601aff7c830ed638 (untouched)
+src: meeting10 main.cpp + meeting11 patch; ui.cpp/ui.h restored from meeting7-src (prior sync had stale Oct-27 ui without uiShowChoice); main_meeting10.cpp moved out of src
+fixes: stale meetingNetHold auto-clear in netSelfHeal; hold defers heal only <6 fails; dropped meet jobs (no Wi-Fi) post MEET_FAIL + clear hold; No-meeting-id clears hold; idle reboot after 3 heals that did not help (>10 min uptime)
+Worker unchanged 1.5.7
+NOT FLASHED

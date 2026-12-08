@@ -1,0 +1,31 @@
+MEETING17 BUILD (dry run - NOT flashed)
+built: 2026-10-30 19:33 local, env waveshare_1_85b, espressif32@7.1.3 (Arduino-ESP32 2.0.17), NimBLE-Arduino 1.4.3
+file:  flash-out/firmware-meeting17.bin
+sha256: 77b61197d29d04cdc455db68a5ee284337fd6bb39247db2900ef580b0cdb72de
+size:  3420016  (meeting16 3250512, +169504)
+main.cpp md5: adc4a17812291a9dd434ed23cc73ec0f (patched from meeting16 8979cdd194c25ae25bb07ec5e9549dba by _patch_meeting17.py; backup src\main.cpp.bak-meeting16)
+net.cpp md5:  70d9e061549cd7a6601aff7c830ed638 (frozen, unchanged)
+RAM 26.5% (86952/327680) [m16 81060, +5892 static], Flash 52.2% (3419601/6553600) [m16 3250109, +169492]. Log: flash-out\build-meeting17.log
+flash script: flash_meeting17_once.py (root + flash-out), sha256 71833b2a81adb938c46360e75b2f7000619ea9c090f22fe25ce0d59cfab3a002
+  DIO 80m 16MB, no erase, sha/size check, auto 303A port else COM6, prints FLASH_OK meeting17
+bootloader/partitions unchanged (same md5 as flash-out copies); boot_app0 unchanged.
+diffs: flash-out\meeting17-main.diff, flash-out\meeting17-platformio.diff; new files src\ble_link.cpp, src\ble_link.h, src\ble_proto.h
+
+Changes vs meeting16:
+1) Meeting-bot start-state fix. Root cause: setup() set meetingMode before applyLockPolicy(); lock (first use of day /
+   idle / doLocalLock) clears meetingMode and nothing restored it after unlock or wake, so the Meeting bot showed
+   'Hold BOOT to talk' until a bot swap ran meetingEnterMode(). New meetingSyncToBot(why) sets meetingMode +
+   uiSetMeetingMode and repaints T_IDLE (renderTurn -> 'BOOT = start'); called at end of setup ("boot"), end of
+   sleepUntilWake ("wake"), localUnlockOk ("unlock": pattern/PIN/voice), E_LOCKSTATE lock-off ("lock off").
+   No-op while locked or when another bot is selected. Serial: 'meeting mode SYNC (<why>) live=1'.
+2) Bluetooth phase 1 (src\ble_link.cpp): NimBLE peripheral 'PocketGrok' (name in scan response), adv data = flags +
+   128-bit service 6e700001-7067-4b31-8000-706f636b6574 (matches BleProtocol.kt / ble_proto.h). Chars: CTRL_TX 0002 notify,
+   CTRL_RX 0003 write(enc), AUDIO_UP 0004 notify, AUDIO_DOWN 0005 write-nr(enc), INFO 0006 read(enc) JSON
+   {fw:meeting17,proto:1,device_id,batt:-1,caps:[ima16k]}. Bonding: Just Works, LE Secure Connections, startSecurity on
+   connect; bonds in NimBLE's own NVS store. Heartbeat {"t":"hb","n":N}\n on CTRL_TX every 1 s (encrypted link only).
+   Advertising 100-150 ms for 30 s after boot/wake/disconnect, then 1.0-1.1 s. MTU 247 requested.
+   Light sleep: bleSuspend() = NimBLEDevice::deinit(true) before sleep, bleResume() re-inits after wake (core 2.0.17 has
+   no BT controller modem sleep). Build flags: central+observer roles off, 1 connection, NimBLE host memory in PSRAM.
+   Serial at boot: 'BLE pre-init, heap=..' and 'BLE up, heap=.. largest=.. min=.. psram=.. stack=..';
+   'BLE WARN internal heap low' if internal free < 60 KB. No audio over BLE yet; Wi-Fi/HTTPS path unchanged.
+No Worker change (keep 1.5.10).

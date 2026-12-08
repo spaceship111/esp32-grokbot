@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Pocket Grok</string>
+    <string name="fgs_channel">Badge link</string>
+    <string name="fgs_text">Connected to your Pocket badge</string>
+</resources>

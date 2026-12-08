@@ -1,0 +1,36 @@
+MEETING18 BUILD (build only - NOT flashed, Worker not deployed)
+built: 2026-10-30 20:20 local, env waveshare_1_85b, espressif32@7.1.3 (Arduino-ESP32 2.0.17), NimBLE-Arduino 1.4.3 (platformio.ini unchanged from meeting17)
+file:  flash-out/firmware-meeting18.bin
+sha256: 5745ad485afddb7d87153eeacc4079609ce7482ca56b4aeb503862ba29e541b9
+size:  3422816  (meeting16 3250512 => +172304; meeting17 3420016 => +2800)
+RAM 26.5% (86960/327680) [m16 81060 => +5900 static; m17 86952]; Flash 52.2% (3422413/6553600) [m16 3250109 => +172304]. Log: flash-out\build-meeting18.log (no warnings from main/ui/ble_link)
+main.cpp md5: c182397b4e40f6b66e435df8ad446b36 (from meeting17 adc4a17812291a9dd434ed23cc73ec0f via _patch_meeting18.py)
+net.cpp md5:  70d9e061549cd7a6601aff7c830ed638 (frozen, unchanged)
+backups: src\main.cpp.bak-meeting17, src\ui.cpp.bak-meeting17, src\ui.h.bak-meeting17, src\ble_link.cpp.bak-meeting17
+diff: flash-out\meeting18-src.diff
+flash script: flash_meeting18_once.py (root + flash-out), sha256 8ce35d8d291851eb8cef60e899a01d086445c13732264852c55deb446771bd0b
+  DIO 80m 16MB, no erase, sha/size check, auto 303A port else COM6, prints FLASH_OK meeting18
+bootloader/partitions unchanged (md5 match flash-out copies); boot_app0 unchanged.
+
+Why: meeting17 aborted ~7 s after boot ("Should enable WiFi modem sleep when both WiFi and Bluetooth are enabled")
+and BLE init dropped internal heap 105 KB -> ~27 KB (largest 18 KB), too low for TLS.
+
+Changes vs meeting17 (Bluetooth and Wi-Fi are now mutually exclusive):
+1) Boot = Wi-Fi mode exactly like meeting16: bleInit() removed from setup(); no NimBLE heap. Serial: 'boot: Wi-Fi mode (BLE not initialized) heap=..'.
+2) Enter: Settings -> 'Bluetooth mode: off' (new item idx 13, after 'Sleep screen'; version now 14, Back 15). Settings needs unlocked.
+   Refused with a notice if a meeting is live/pending/stopping/uploading ('Meeting live - finish first'), recording/speaking/
+   reply pending ('Busy - try again'), Wi-Fi setup portal open, or locked. Then btMode=true (no new jobs), wait for the net task
+   to go idle (max 30 s, else back to Wi-Fi 'Wi-Fi busy, try again'), WiFi.disconnect(true)+WiFi.mode(WIFI_OFF), check mode==OFF
+   (else abort back to Wi-Fi), then bleInit(DEVICE_ID,"meeting18") (same meeting17 GATT/adv/bonding/heartbeat).
+   Serial: 'BT mode requested', 'BT mode: Wi-Fi stopping,', 'BT mode: Wi-Fi off,', 'BLE up ..', 'BT mode ON heap=.. largest=.. min=.. psram=.. wifiMode=0'.
+3) In Bluetooth mode: blue Bluetooth glyph at the top-center link icon (LINK_BT); idle status 'Bluetooth: pair in app' /
+   'Bluetooth: phone linked'. BOOT (normal and Meeting bot) -> 'Bluetooth test mode - no sends' + error beep (BOOT double-press
+   to sleep still works). Wi-Fi guards: enqueue() refuses all jobs, handleJob() drops queued jobs before netSelfHeal/ensureWifi,
+   mailbox poll loop and netGateProbe skip, Settings 'Wi-Fi setup' refused.
+4) Leave: same Settings item ('Bluetooth mode: ON'), screen lock engaging, light sleep, or 10 min with no phone connected.
+   bleSuspend() = NimBLEDevice::deinit(true); net state reset like wake (netVerified/linkBad/failStreak/heal/joinBackoff/pollQueued);
+   then J_LOCK_STATE (+ J_POLL if unlocked) -> normal ensureWifi join. Serial: 'BT mode leaving (<why>)',
+   'BT mode OFF: before BLE deinit, heap=..', 'BLE deinit done', 'BT mode OFF heap=..'. Sleep path deinits BLE and wake returns to
+   Wi-Fi mode (meeting17's bleResume after wake removed).
+5) Meeting-bot start-state fix (meetingSyncToBot) from meeting17 kept unchanged.
+No Worker change (keep 1.5.10). Only new NVS use remains NimBLE's own bond store.
